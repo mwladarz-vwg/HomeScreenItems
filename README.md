@@ -46,4 +46,3 @@ If a required column is missing, the page displays a notice.
 |---|---|
 | `index.html` | The tool |
 | `README.md` | This description |
-| `PROMPT.md` | Prompt for rebuilding or extending the tool with an AI |
