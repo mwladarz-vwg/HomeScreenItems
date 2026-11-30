@@ -1,11 +1,11 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Vectorworks Home Screen Items – Viewer (GM)</title><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Vectorworks Home Screen Items – Viewer</title><style>
 body{font-family:system-ui,Arial;margin:20px;background:#f5f5f5}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .c{background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px #0002}
 .c img{width:100%;display:block;background:#ddd}
 .noimg{width:100%;aspect-ratio:16/9;background:#ddd;display:flex;align-items:center;justify-content:center;color:#555}
 .b{padding:12px}h3{margin:8px 0;font-size:16px}p{font-size:13px;color:#333}
-.t{font-size:11px;background:#eee;padding:2px 6px;border-radius:4px;margin-right:4px}.GM{background:#cde}.EG{background:#dec}.pin{background:#fde4b0}
+.t{font-size:11px;background:#eee;padding:2px 6px;border-radius:4px;margin-right:4px}.dist{background:#cde}.pin{background:#fde4b0}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}th{text-align:left;color:#555;font-weight:600;width:95px;vertical-align:top;padding:3px 0;border-top:1px solid #eee}td{padding:3px 0;border-top:1px solid #eee}
 .chip{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;margin:1px 3px 1px 0;background:#eee}.rc{background:#e3ecfa;color:#1f3f73}.lc{background:#e6f4ea;color:#1e5b2e}
 .prio{display:inline-block;font-weight:700;font-size:13px;background:#1f4e79;color:#fff;padding:2px 8px;border-radius:4px;margin-bottom:6px}
@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}th{text
 #drop{border:2px dashed #999;border-radius:8px;padding:14px;margin-bottom:14px;background:#fff;font-size:14px}#drop.over{background:#e3ecfa;border-color:#1f4e79}
 #msg{font-size:13px;color:#555;margin-left:8px}
 </style>
-<h1>Vectorworks Home Screen Items – Viewer (GM)</h1><p style="margin-top:-8px;color:#555">Live items from any Home Screen Items CSV export, filtered to GM</p>
+<h1>Vectorworks Home Screen Items – Viewer</h1><p style="margin-top:-8px;color:#555">Live items from any Home Screen Items CSV export, filtered by distributor</p>
 <div id="drop"><b>Load CSV file:</b> <input type="file" id="file" accept=".csv,text/csv"> or drag and drop a file here.<span id="msg"></span></div>
 <div id="empty" style="background:#fff;border-radius:8px;padding:28px;text-align:center;box-shadow:0 1px 3px #0002;font-size:15px;line-height:1.6">
 <b style="font-size:18px">No data loaded yet</b><br>
@@ -22,7 +22,7 @@ Please download a CSV file from the <a href="https://partners.vectorworks.net/ho
 and load it above using “Load CSV file”, or drag it into this window.</div>
 <div id="main" style="display:none"><p id="sum"></p>
 <div class="f">
-<input type="hidden" id="h" value="">
+<label>Distributor <select id="h"></select></label>
 <label>Category <select id="k"></select></label>
 <label>Recipients <select id="r"></select></label>
 <label>License Type <select id="lt"></select></label>
@@ -34,7 +34,7 @@ and load it above using “Load CSV file”, or drag it into this window.</div>
 <div class="g" id="grid"></div></div>
 <script>
 const IMGS={};
-let ITEMS=[],SRC='';
+let ITEMS=[],LIVE=[],SRC='';
 function parseCSV(t){t=t.replace(/^\uFEFF/,'');const rows=[];let row=[],f='',q=false;
  for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
@@ -51,17 +51,26 @@ function load(text,name){
  const miss=need.filter(k=>!(all.length&&k in all[0]));
  if(miss.length){document.getElementById('msg').textContent='Error: missing column(s): '+miss.join(', ');return}
  SRC=name;document.title='Home Screen Items – '+name;document.getElementById('empty').style.display='none';document.getElementById('main').style.display='';
- let L=all.filter(r=>r.Live.toLowerCase()=='yes').map(r=>{const D=sp(r.Distributors);r.H=['GM'].filter(k=>D.includes(k)).join(' + ');r.P=r.Priority===''?null:parseFloat(r.Priority);return r}).filter(r=>r.H);
- L.sort((a,b)=>b.H.localeCompare(a.H)||a.Category.localeCompare(b.Category)||((a.P??1e12)-(b.P??1e12))||a.Title.localeCompare(b.Title));
+ LIVE=all.filter(r=>(r.Live||'').toLowerCase()=='yes').map(r=>{r.D=sp(r.Distributors);r.P=r.Priority===''?null:parseFloat(r.Priority);return r});
+ const dc={};LIVE.forEach(r=>r.D.forEach(x=>dc[x]=(dc[x]||0)+1));
+ const ds=Object.keys(dc).sort(),hs=document.getElementById('h'),cur=hs.value;
+ hs.innerHTML=ds.map(x=>`<option value="${esc(x)}">${esc(x)} (${dc[x]})</option>`).join('')||`<option value="">–</option>`;
+ hs.value=ds.includes(cur)?cur:(ds.includes('GM')?'GM':(ds[0]||''));
+ document.getElementById('msg').textContent='Loaded: '+name+' ('+all.length+' rows total)'+(ds.length?'':' – '+'No live items found');
+ prepare()}
+function prepare(){
+ const dist=document.getElementById('h').value;
+ let L=LIVE.filter(r=>r.D.includes(dist)).map(r=>({...r,H:dist}));
+ L.sort((a,b)=>a.Category.localeCompare(b.Category)||((a.P??1e12)-(b.P??1e12))||a.Title.localeCompare(b.Title));
  const cnt=(key)=>{const m={};L.forEach(r=>{if(r.P!=null){const k=key(r);m[k]=(m[k]||0)+1}});return m};
- const mk=cnt(r=>[r.H,r.Category,r.Recipients,r.P].join('|')),ma=cnt(r=>[r.H,r.Recipients,r.P].join('|'));
- L.forEach((r,i)=>{r.o=i;const a=mk[[r.H,r.Category,r.Recipients,r.P].join('|')],b=ma[[r.H,r.Recipients,r.P].join('|')];r.dk=r.P!=null&&a>1?a:0;r.da=r.P!=null&&b>1?b:0});
+ const kk=r=>[r.Category,r.Recipients,r.P].join('|'),ka=r=>[r.Recipients,r.P].join('|');
+ const mk=cnt(kk),ma=cnt(ka);
+ L.forEach((r,i)=>{r.o=i;const a=mk[kk(r)],b=ma[ka(r)];r.dk=r.P!=null&&a>1?a:0;r.da=r.P!=null&&b>1?b:0});
  ITEMS=L;
  const opts=(id,vals,first)=>{const s=document.getElementById(id),cur=s.value;s.innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join('');if(vals.includes(cur))s.value=cur};
  opts('k',[...new Set(L.map(r=>r.Category))].sort(),'all');
  opts('r',[...new Set(L.flatMap(r=>sp(r.Recipients)))].filter(v=>v!='All Products').sort(),'all');
  opts('lt',[...new Set(L.flatMap(r=>sp(r['License Types'])))].filter(v=>v!='all').sort(),'all');
- document.getElementById('msg').textContent='Loaded: '+name+' ('+all.length+' rows total)';
  render()}
 function card(r){
  const pv=r.P==null?'–':String(r.P);const u=r['Image URL'];const src=u?(IMGS[u]||u):'';
@@ -69,7 +78,7 @@ function card(r){
  const chips=(v,c)=>sp(v).map(t=>`<span class="chip ${c}">${esc(t)}</span>`).join('')||'–';
  const lk=r.Link?`<a href="${esc(r.Link)}" target="_blank">${esc(r['Link Text']||'Link')}</a>`:'';
  return `<div class="c" data-i="${r.o}">${img}<div class="b"><span class="prio">Priority ${esc(pv)}</span><span class="dupb"></span><br>
-<span class="t ${r.H}">${r.H}</span><span class="t">${esc(r.Category)}</span>${r.Pinned=='Yes'?'<span class="t pin">pinned</span>':''}
+<span class="t dist">${esc(r.H)}</span><span class="t">${esc(r.Category)}</span>${r.Pinned=='Yes'?'<span class="t pin">pinned</span>':''}
 <h3>${esc(r.Title)}</h3><p>${esc(r.Text)}</p>${lk}
 <table><tr><th>Priority</th><td><b>${esc(pv)}</b></td></tr><tr><th>Recipients</th><td>${chips(r.Recipients,'rc')}</td></tr><tr><th>License Types</th><td>${chips(r['License Types'],'lc')}</td></tr>
 <tr><th>Versions</th><td>${esc(r.Versions||'–')}</td></tr><tr><th>Platform</th><td>${esc(r.Platform||'–')}</td></tr>
@@ -78,13 +87,14 @@ function render(){
  const v=i=>document.getElementById(i).value,ck=i=>document.getElementById(i).checked;
  const h=v('h'),k=v('k'),rc=v('r'),lt=v('lt'),so=v('so'),dm=v('dm'),od=ck('od'),x=ck('x');
  let L=ITEMS.filter(r=>{const R=sp(r.Recipients),T=sp(r['License Types']),n=dm=='k'?r.dk:r.da;
-  return (!od||n>0)&&(!h||r.H==h)&&(!k||r.Category==k)&&(!rc||R.includes(rc)||(!x&&R.includes('All Products')))&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
+  return (!od||n>0)&&(!k||r.Category==k)&&(!rc||R.includes(rc)||(!x&&R.includes('All Products')))&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
  if(so=='p')L=[...L].sort((a,b)=>((a.P??1e12)-(b.P??1e12))||a.o-b.o);
  const g=document.getElementById('grid');g.innerHTML=L.map(card).join('');
  g.querySelectorAll('.c').forEach(c=>{const r=ITEMS[c.dataset.i],n=dm=='k'?r.dk:r.da;if(n>0){c.classList.add('dup');c.querySelector('.dupb').textContent='duplicate priority ('+n+'×)'}});
  
- document.getElementById('sum').innerHTML=`Source: <b>${esc(SRC)}</b> · ${ITEMS.length} live items for GM · shown: <b>${L.length}</b>`}
+ document.getElementById('sum').innerHTML=`Source: <b>${esc(SRC)}</b> · ${ITEMS.length} live items for ${esc(document.getElementById('h').value)} · shown: <b>${L.length}</b>`}
 ['k','r','lt','so','dm','od','x'].forEach(i=>document.getElementById(i).addEventListener('change',render));
+document.getElementById('h').addEventListener('change',prepare);
 function readFile(f){if(!f)return;const fr=new FileReader();fr.onload=e=>load(e.target.result,f.name);fr.readAsText(f,'utf-8')}
 document.getElementById('file').addEventListener('change',e=>readFile(e.target.files[0]));
 const dr=document.getElementById('drop');
