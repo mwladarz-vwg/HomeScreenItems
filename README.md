@@ -1,2 +1,49 @@
-# HomeScreenItems
-Local HTML tool for reviewing Vectorworks Home Screen items: load the CSV export from the Partner Services Portal, view live GM entries as cards with image, text, priority, recipients and license types, filter them and spot duplicate priorities.
+# Vectorworks Home Screen Items – Viewer (GM)
+
+A local HTML tool for reviewing Vectorworks Home Screen items for the distributor **GM**.
+You can load any Home Screen Items CSV file from the Vectorworks Partner Services Portal. The tool reads it directly in the browser and displays it as a card view with image, text, priority, recipients, and license types.
+
+## Usage
+
+1. Download the CSV file: [Vectorworks Partner Services – Portal (Home Screen)](https://partners.vectorworks.net/home-screen/)
+2. Open `index.html` in your browser (double-click it or drag it into a browser window).
+3. Select the CSV using **“Load CSV file”** or drag it into the window.
+
+Without a CSV loaded, the page opens empty with a short instruction.
+All data is processed locally in the browser and never uploaded.
+
+## Features
+
+- Shows only items with `Live = Yes` that list the distributor `GM` in `Distributors`
+- One card per item: image, title, text, link, priority, recipients, license types, versions, platform, live period, ID
+- Sorting: category → priority (default) or priority only; items without a priority are listed last
+- Filters: category, recipients, license type
+  - “Architect” also shows “All Products”, “pro” also shows “all”
+  - The “exact match only” option hides “All Products” and “all”
+- Duplicate priority: cards are highlighted in orange when the same priority is assigned more than once
+  - Default: same category + same recipients
+  - Alternative: same recipients across all categories
+  - Option “duplicate priorities only”
+- Counter for the number of items shown
+
+## Expected CSV columns
+
+Required: `Live`, `Distributors`, `Title`, `Priority`, `Recipients`, `License Types`, `Category`
+Optional: `Request ID`, `Pinned`, `Text`, `Link`, `Link Text`, `Image URL`, `Versions`, `Platform`, `Go Live Date`, `Expire Date`
+
+If a required column is missing, the page displays a notice.
+
+## Notes
+
+- Images are loaded from the Vectorworks servers using the `Image URL`, so an internet connection is required.
+  Images that cannot be loaded are shown as “Image not available”.
+- The duplicate priority check compares the exact recipients value and does not take live periods into account.
+- No dependencies, no build step: a single HTML file with embedded CSS and JavaScript.
+
+## Files
+
+| File | Content |
+|---|---|
+| `index.html` | The tool |
+| `README.md` | This description |
+| `PROMPT.md` | Prompt for rebuilding or extending the tool with an AI |
