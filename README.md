@@ -1,6 +1,6 @@
-# Vectorworks Home Screen Items – Viewer (GM)
+# Vectorworks Home Screen Items – Viewer
 
-A local HTML tool for reviewing Vectorworks Home Screen items for the distributor **GM**.
+A local HTML tool for reviewing Vectorworks Home Screen items per distributor (e.g. **US**, GM, EG).
 You can load any Home Screen Items CSV file from the Vectorworks Partner Services Portal. The tool reads it directly in the browser and displays it as a card view with image, text, priority, recipients, and license types.
 
 ## Usage
@@ -14,7 +14,8 @@ All data is processed locally in the browser and never uploaded.
 
 ## Features
 
-- Shows only items with `Live = Yes` that list the distributor `GM` in `Distributors`
+- **Distributor** selector: lists only the distributors that actually appear in live items of the loaded CSV, with item counts; defaults to GM if available
+- Shows only items with `Live = Yes` that list the selected distributor in `Distributors`
 - One card per item: image, title, text, link, priority, recipients, license types, versions, platform, live period, ID
 - Sorting: category → priority (default) or priority only; items without a priority are listed last
 - Filters: category, recipients, license type
@@ -37,7 +38,7 @@ If a required column is missing, the page displays a notice.
 
 - Images are loaded from the Vectorworks servers using the `Image URL`, so an internet connection is required.
   Images that cannot be loaded are shown as “Image not available”.
-- The duplicate priority check compares the exact recipients value and does not take live periods into account.
+- The duplicate priority check runs per selected distributor and compares the exact recipients value and does not take live periods into account.
 - No dependencies, no build step: a single HTML file with embedded CSS and JavaScript.
 
 ## Files
@@ -46,3 +47,4 @@ If a required column is missing, the page displays a notice.
 |---|---|
 | `index.html` | The tool |
 | `README.md` | This description |
+| `PROMPT.md` | Prompt for rebuilding or extending the tool with an AI |
