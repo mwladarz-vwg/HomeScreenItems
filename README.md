@@ -16,6 +16,7 @@ All data is processed locally in the browser and never uploaded.
 
 - **Distributor** selector: lists only the distributors that actually appear in live items of the loaded CSV, with item counts; defaults to GM if available
 - Shows only items with `Live = Yes` that list the selected distributor in `Distributors`
+- Expired items (those with an `Expire Date` before today) are hidden by default; **“include expired items”** adds them even when `Live` is not `Yes`
 - One card per item: image, title, text, link, priority, recipients, license types, versions, platform, live period, ID
 - Sorting: category → priority (default) or priority only; items without a priority are listed last
 - Filters: category, recipients, license type

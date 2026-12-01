@@ -20,7 +20,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}th{text
 #drop{border:2px dashed #999;border-radius:8px;padding:14px;margin-bottom:14px;background:#fff;font-size:14px}#drop.over{background:#e3ecfa;border-color:#1f4e79}
 #msg{font-size:13px;color:#555;margin-left:8px}
 </style>
-<h1>Vectorworks Home Screen Items – Viewer</h1><p style="margin-top:-8px;color:#555">Live items from any Home Screen Items CSV export, filtered by distributor</p>
+<h1>Vectorworks Home Screen Items – Viewer</h1><p style="margin-top:-8px;color:#555">Browse items from a Home Screen Items CSV export, filtered by distributor</p>
 <div id="drop"><b>Load CSV file:</b> <input type="file" id="file" accept=".csv,text/csv"> or drag and drop a file here.<span id="msg"></span></div>
 <div id="empty" style="background:#fff;border-radius:8px;padding:28px;text-align:center;box-shadow:0 1px 3px #0002;font-size:15px;line-height:1.6">
 <b style="font-size:18px">No data loaded yet</b><br>
@@ -30,6 +30,7 @@ and load it above using “Load CSV file”, or drag it into this window.</div>
 <div class="f">
 <label>Distributor <select id="h"></select></label>
 <label>Category <select id="k"></select></label>
+<label><input type="checkbox" id="expired"> include expired items</label>
 <details id="recipientFilter"><summary id="recipientSummary">Recipients (OR): all</summary><div id="r" class="rmenu"></div></details>
 <label>License Type <select id="lt"></select></label>
 <label>Sort by <select id="so"><option value="k">Category → Priority</option><option value="p">Priority only</option></select></label>
@@ -41,7 +42,7 @@ and load it above using “Load CSV file”, or drag it into this window.</div>
 <div class="g" id="grid"></div></div>
 <script>
 const IMGS={};
-let ITEMS=[],LIVE=[],SRC='';
+let ITEMS=[],LIVE=[],ALL=[],SRC='';
 function parseCSV(t){t=t.replace(/^\uFEFF/,'');const rows=[];let row=[],f='',q=false;
  for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
@@ -58,12 +59,21 @@ function load(text,name){
  const miss=need.filter(k=>!(all.length&&k in all[0]));
  if(miss.length){document.getElementById('msg').textContent='Error: missing column(s): '+miss.join(', ');return}
  SRC=name;document.title='Home Screen Items – '+name;document.getElementById('empty').style.display='none';document.getElementById('main').style.display='';
- LIVE=all.filter(r=>(r.Live||'').toLowerCase()=='yes').map(r=>{r.D=sp(r.Distributors);r.P=r.Priority===''?null:parseFloat(r.Priority);return r});
+ ALL=all.map(r=>{r.D=sp(r.Distributors);r.P=r.Priority===''?null:parseFloat(r.Priority);return r});
+ refreshItems()}
+function isExpired(value){
+ const date=String(value||'').trim().match(/^(\d{4}-\d{2}-\d{2})/);
+ if(!date)return false;
+ const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ return date[1]<today}
+function refreshItems(){
+ const includeExpired=document.getElementById('expired').checked;
+ LIVE=ALL.filter(r=>{const expired=isExpired(r['Expire Date']);return expired?includeExpired:(r.Live||'').toLowerCase()=='yes'});
  const dc={};LIVE.forEach(r=>r.D.forEach(x=>dc[x]=(dc[x]||0)+1));
  const ds=Object.keys(dc).sort(),hs=document.getElementById('h'),cur=hs.value;
  hs.innerHTML=ds.map(x=>`<option value="${esc(x)}">${esc(x)} (${dc[x]})</option>`).join('')||`<option value="">–</option>`;
  hs.value=ds.includes(cur)?cur:(ds.includes('GM')?'GM':(ds[0]||''));
- document.getElementById('msg').textContent='Loaded: '+name+' ('+all.length+' rows total)'+(ds.length?'':' – '+'No live items found');
+ document.getElementById('msg').textContent='Loaded: '+SRC+' ('+ALL.length+' rows total)'+(ds.length?'':' – No '+(includeExpired?'live or expired':'live')+' items found');
  prepare()}
 function prepare(){
  const dist=document.getElementById('h').value;
@@ -128,9 +138,11 @@ function render(){
   }
  });
  
- document.getElementById('sum').innerHTML=`Source: <b>${esc(SRC)}</b> · ${ITEMS.length} live items for ${esc(document.getElementById('h').value)} · shown: <b>${L.length}</b>`}
+ const itemLabel=document.getElementById('expired').checked?'items (including expired)':'live items';
+ document.getElementById('sum').innerHTML=`Source: <b>${esc(SRC)}</b> · ${ITEMS.length} ${itemLabel} for ${esc(document.getElementById('h').value)} · shown: <b>${L.length}</b>`}
 ['k','r','lt','so','dm','pm','od','x'].forEach(i=>document.getElementById(i).addEventListener('change',render));
 document.getElementById('h').addEventListener('change',prepare);
+document.getElementById('expired').addEventListener('change',refreshItems);
 function readFile(f){if(!f)return;const fr=new FileReader();fr.onload=e=>load(e.target.result,f.name);fr.readAsText(f,'utf-8')}
 document.getElementById('file').addEventListener('change',e=>readFile(e.target.files[0]));
 const dr=document.getElementById('drop');
