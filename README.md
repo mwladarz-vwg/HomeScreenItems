@@ -19,8 +19,9 @@ All data is processed locally in the browser and never uploaded.
 - One card per item: image, title, text, link, priority, recipients, license types, versions, platform, live period, ID
 - Sorting: category → priority (default) or priority only; items without a priority are listed last
 - Filters: category, recipients, license type
-  - “Architect” also shows “All Products”, “pro” also shows “all”
-  - The “exact match only” option hides “All Products” and “all”
+  - Recipients supports multiple checkbox selections; uncheck a recipient or use “Clear” to remove selections. With a selection, an item is shown only when its recipients exactly match **all** selected recipients (AND, no additional recipients), or include “All Products”. “All Products” always matches, including when exact match is enabled.
+  - “pro” also shows “all”
+  - “Exact license type match only” excludes the “all” license-type fallback; it does not affect the “All Products” recipient rule
 - Duplicate priority: cards are highlighted in orange when the same priority is assigned more than once
   - Default: same category + same recipients
   - Alternative: same recipients across all categories

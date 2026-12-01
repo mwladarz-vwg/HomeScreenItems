@@ -11,6 +11,11 @@ table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}th{text
 .prio{display:inline-block;font-weight:700;font-size:13px;background:#1f4e79;color:#fff;padding:2px 8px;border-radius:4px;margin-bottom:6px}
 .dup{background:#ffe2c2;outline:3px solid #e8892b}.dupb{margin-left:6px;font-size:12px;font-weight:700;color:#a14d00}
 .f{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}label{font-size:13px}select{font-size:13px;padding:3px}
+#recipientFilter{position:relative;font-size:13px}
+#recipientFilter summary{cursor:pointer;padding:3px 6px;border:1px solid #aaa;border-radius:4px;background:#fff;white-space:nowrap}
+.rmenu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;min-width:190px;max-height:240px;overflow:auto;padding:5px;background:#fff;border:1px solid #aaa;border-radius:4px;box-shadow:0 2px 6px #0002}
+.rmenu label{display:block;padding:4px;white-space:nowrap}.rmenu label:hover{background:#eee}
+.rmenu-actions{border-top:1px solid #ddd;margin-top:4px;padding-top:5px;text-align:right}
 #drop{border:2px dashed #999;border-radius:8px;padding:14px;margin-bottom:14px;background:#fff;font-size:14px}#drop.over{background:#e3ecfa;border-color:#1f4e79}
 #msg{font-size:13px;color:#555;margin-left:8px}
 </style>
@@ -24,12 +29,12 @@ and load it above using “Load CSV file”, or drag it into this window.</div>
 <div class="f">
 <label>Distributor <select id="h"></select></label>
 <label>Category <select id="k"></select></label>
-<label>Recipients <select id="r"></select></label>
+<details id="recipientFilter"><summary id="recipientSummary">Recipients (AND, exact): all</summary><div id="r" class="rmenu"></div></details>
 <label>License Type <select id="lt"></select></label>
 <label>Sort by <select id="so"><option value="k">Category → Priority</option><option value="p">Priority only</option></select></label>
 <label>Duplicate check <select id="dm"><option value="k">same category + recipients</option><option value="a">same recipients (all categories)</option></select></label>
 <label><input type="checkbox" id="od"> duplicate priorities only</label>
-<label><input type="checkbox" id="x"> exact match only (exclude “All Products” / “all”)</label>
+<label><input type="checkbox" id="x"> exact license type match only (exclude “all”)</label>
 </div>
 <div class="g" id="grid"></div></div>
 <script>
@@ -69,7 +74,10 @@ function prepare(){
  ITEMS=L;
  const opts=(id,vals,first)=>{const s=document.getElementById(id),cur=s.value;s.innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join('');if(vals.includes(cur))s.value=cur};
  opts('k',[...new Set(L.map(r=>r.Category))].sort(),'all');
- opts('r',[...new Set(L.flatMap(r=>sp(r.Recipients)))].filter(v=>v!='All Products').sort(),'all');
+ const rs=document.getElementById('r'),selectedR=[...rs.querySelectorAll('input:checked')].map(o=>o.value);
+ const recipientOptions=[...new Set(L.flatMap(r=>sp(r.Recipients)))].filter(v=>v!='All Products').sort();
+ rs.innerHTML=recipientOptions.map(v=>`<label><input type="checkbox" value="${esc(v)}"${selectedR.includes(v)?' checked':''}> ${esc(v)}</label>`).join('')+'<div class="rmenu-actions"><button type="button" id="clearRecipients">Clear</button></div>';
+ document.getElementById('clearRecipients').addEventListener('click',()=>{rs.querySelectorAll('input:checked').forEach(o=>o.checked=false);render()});
  opts('lt',[...new Set(L.flatMap(r=>sp(r['License Types'])))].filter(v=>v!='all').sort(),'all');
  render()}
 function card(r){
@@ -85,9 +93,12 @@ function card(r){
 <tr><th>Live period</th><td>${esc((r['Go Live Date']||'').slice(0,10))} – ${esc((r['Expire Date']||'').slice(0,10)||'open')}</td></tr><tr><th>ID</th><td>${esc(r['Request ID'])}</td></tr></table></div></div>`}
 function render(){
  const v=i=>document.getElementById(i).value,ck=i=>document.getElementById(i).checked;
- const h=v('h'),k=v('k'),rc=v('r'),lt=v('lt'),so=v('so'),dm=v('dm'),od=ck('od'),x=ck('x');
+ const h=v('h'),k=v('k'),rc=[...document.querySelectorAll('#r input:checked')].map(o=>o.value),lt=v('lt'),so=v('so'),dm=v('dm'),od=ck('od'),x=ck('x');
+ document.getElementById('recipientSummary').textContent=`Recipients (AND, exact): ${rc.length?rc.length+' selected':'all'}`;
  let L=ITEMS.filter(r=>{const R=sp(r.Recipients),T=sp(r['License Types']),n=dm=='k'?r.dk:r.da;
-  return (!od||n>0)&&(!k||r.Category==k)&&(!rc||R.includes(rc)||(!x&&R.includes('All Products')))&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
+  const itemRecipients=new Set(R);
+  const recipientMatch=!rc.length||itemRecipients.has('All Products')||(itemRecipients.size===rc.length&&rc.every(recipient=>itemRecipients.has(recipient)));
+  return (!od||n>0)&&(!k||r.Category==k)&&recipientMatch&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
  if(so=='p')L=[...L].sort((a,b)=>((a.P??1e12)-(b.P??1e12))||a.o-b.o);
  const g=document.getElementById('grid');g.innerHTML=L.map(card).join('');
  g.querySelectorAll('.c').forEach(c=>{const r=ITEMS[c.dataset.i],n=dm=='k'?r.dk:r.da;if(n>0){c.classList.add('dup');c.querySelector('.dupb').textContent='duplicate priority ('+n+'×)'}});
