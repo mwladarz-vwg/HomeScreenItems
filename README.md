@@ -22,10 +22,15 @@ All data is processed locally in the browser and never uploaded.
   - Recipients supports multiple checkbox selections; uncheck a recipient or use “Clear” to remove selections. An item is shown when its recipients match **at least one** selected recipient (OR) or include “All Products”. “All Products” always matches, including when exact match is enabled.
   - “pro” also shows “all”
   - “Exact license type match only” excludes the “all” license-type fallback; it does not affect the “All Products” recipient rule
-- Duplicate priority: cards are highlighted in orange when the same priority is assigned more than once
+- Duplicate items: cards are marked when the same title appears more than once in the currently filtered results
+  - Each duplicate group gets its own color, shared by the matching cards and badges
+  - Default: same title + category
+  - Alternative: same title across all categories
+  - Option “duplicate items only”
+- Duplicate priorities: cards also show “duplicate priority” when the same priority is assigned to items with the same recipients in the currently displayed results
   - Default: same category + same recipients
   - Alternative: same recipients across all categories
-  - Option “duplicate priorities only”
+  - Priority remains a sort value; it does not affect item duplicate detection
 - Counter for the number of items shown
 
 ## Expected CSV columns

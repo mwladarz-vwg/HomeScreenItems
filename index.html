@@ -9,7 +9,8 @@ body{font-family:system-ui,Arial;margin:20px;background:#f5f5f5}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}th{text-align:left;color:#555;font-weight:600;width:95px;vertical-align:top;padding:3px 0;border-top:1px solid #eee}td{padding:3px 0;border-top:1px solid #eee}
 .chip{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;margin:1px 3px 1px 0;background:#eee}.rc{background:#e3ecfa;color:#1f3f73}.lc{background:#e6f4ea;color:#1e5b2e}
 .prio{display:inline-block;font-weight:700;font-size:13px;background:#1f4e79;color:#fff;padding:2px 8px;border-radius:4px;margin-bottom:6px}
-.dup{background:#ffe2c2;outline:3px solid #e8892b}.dupb{margin-left:6px;font-size:12px;font-weight:700;color:#a14d00}
+.dup{outline:3px solid var(--dup-color)}.dupb{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:6px;vertical-align:middle}
+.dup-badge{display:inline-block;padding:2px 6px;border-radius:4px;background:var(--dup-color);color:#fff;font-size:12px;font-weight:700}
 .f{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}label{font-size:13px}select{font-size:13px;padding:3px}
 #recipientFilter{position:relative;font-size:13px}
 #recipientFilter summary{cursor:pointer;padding:3px 6px;border:1px solid #aaa;border-radius:4px;background:#fff;white-space:nowrap}
@@ -32,8 +33,9 @@ and load it above using “Load CSV file”, or drag it into this window.</div>
 <details id="recipientFilter"><summary id="recipientSummary">Recipients (OR): all</summary><div id="r" class="rmenu"></div></details>
 <label>License Type <select id="lt"></select></label>
 <label>Sort by <select id="so"><option value="k">Category → Priority</option><option value="p">Priority only</option></select></label>
-<label>Duplicate check <select id="dm"><option value="k">same category + recipients</option><option value="a">same recipients (all categories)</option></select></label>
-<label><input type="checkbox" id="od"> duplicate priorities only</label>
+<label>Item duplicate check <select id="dm"><option value="k">same title + category</option><option value="a">same title (all categories)</option></select></label>
+<label>Priority duplicate check <select id="pm"><option value="k">same category + recipients</option><option value="a">same recipients (all categories)</option></select></label>
+<label><input type="checkbox" id="od"> duplicate items only</label>
 <label><input type="checkbox" id="x"> exact license type match only (exclude “all”)</label>
 </div>
 <div class="g" id="grid"></div></div>
@@ -67,10 +69,7 @@ function prepare(){
  const dist=document.getElementById('h').value;
  let L=LIVE.filter(r=>r.D.includes(dist)).map(r=>({...r,H:dist}));
  L.sort((a,b)=>a.Category.localeCompare(b.Category)||((a.P??1e12)-(b.P??1e12))||a.Title.localeCompare(b.Title));
- const cnt=(key)=>{const m={};L.forEach(r=>{if(r.P!=null){const k=key(r);m[k]=(m[k]||0)+1}});return m};
- const kk=r=>[r.Category,r.Recipients,r.P].join('|'),ka=r=>[r.Recipients,r.P].join('|');
- const mk=cnt(kk),ma=cnt(ka);
- L.forEach((r,i)=>{r.o=i;const a=mk[kk(r)],b=ma[ka(r)];r.dk=r.P!=null&&a>1?a:0;r.da=r.P!=null&&b>1?b:0});
+ L.forEach((r,i)=>{r.o=i});
  ITEMS=L;
  const opts=(id,vals,first)=>{const s=document.getElementById(id),cur=s.value;s.innerHTML=`<option value="">${first}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join('');if(vals.includes(cur))s.value=cur};
  opts('k',[...new Set(L.map(r=>r.Category))].sort(),'all');
@@ -93,18 +92,44 @@ function card(r){
 <tr><th>Live period</th><td>${esc((r['Go Live Date']||'').slice(0,10))} – ${esc((r['Expire Date']||'').slice(0,10)||'open')}</td></tr><tr><th>ID</th><td>${esc(r['Request ID'])}</td></tr></table></div></div>`}
 function render(){
  const v=i=>document.getElementById(i).value,ck=i=>document.getElementById(i).checked;
- const h=v('h'),k=v('k'),rc=[...document.querySelectorAll('#r input:checked')].map(o=>o.value),lt=v('lt'),so=v('so'),dm=v('dm'),od=ck('od'),x=ck('x');
+ const h=v('h'),k=v('k'),rc=[...document.querySelectorAll('#r input:checked')].map(o=>o.value),lt=v('lt'),so=v('so'),dm=v('dm'),pm=v('pm'),od=ck('od'),x=ck('x');
  document.getElementById('recipientSummary').textContent=`Recipients (OR): ${rc.length?rc.length+' selected':'all'}`;
- let L=ITEMS.filter(r=>{const R=sp(r.Recipients),T=sp(r['License Types']),n=dm=='k'?r.dk:r.da;
+ let L=ITEMS.filter(r=>{const R=sp(r.Recipients),T=sp(r['License Types']);
   const itemRecipients=new Set(R);
   const recipientMatch=!rc.length||itemRecipients.has('All Products')||rc.some(recipient=>itemRecipients.has(recipient));
-  return (!od||n>0)&&(!k||r.Category==k)&&recipientMatch&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
+  return (!k||r.Category==k)&&recipientMatch&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
+ const duplicateKey=r=>{const title=(r.Title||'').trim().toLowerCase();return title?JSON.stringify(dm=='k'?[r.Category.trim().toLowerCase(),title]:[title]):null};
+ const duplicateCounts=new Map();
+ L.forEach(r=>{const key=duplicateKey(r);if(key)duplicateCounts.set(key,(duplicateCounts.get(key)||0)+1)});
+ L=L.filter(r=>!od||(duplicateCounts.get(duplicateKey(r))||0)>1);
+ const priorityKey=r=>{
+  if(r.P==null||!Number.isFinite(r.P))return null;
+  const recipients=[...new Set(sp(r.Recipients))].sort();
+  return JSON.stringify(pm=='k'?[r.Category.toLowerCase(),recipients,r.P]:[recipients,r.P]);
+ };
+ const priorityCounts=new Map();
+ L.forEach(r=>{const key=priorityKey(r);if(key)priorityCounts.set(key,(priorityCounts.get(key)||0)+1)});
+ const groupIds=[
+  ...[...duplicateCounts].filter(([,count])=>count>1).map(([key])=>JSON.stringify(['item',key])),
+  ...[...priorityCounts].filter(([,count])=>count>1).map(([key])=>JSON.stringify(['priority',key]))
+ ].sort();
+ const groupColors=new Map(groupIds.map((id,i)=>[id,`hsl(${(i*137.508)%360} 70% 38%)`]));
+ const groupColor=(type,key)=>groupColors.get(JSON.stringify([type,key]));
  if(so=='p')L=[...L].sort((a,b)=>((a.P??1e12)-(b.P??1e12))||a.o-b.o);
  const g=document.getElementById('grid');g.innerHTML=L.map(card).join('');
- g.querySelectorAll('.c').forEach(c=>{const r=ITEMS[c.dataset.i],n=dm=='k'?r.dk:r.da;if(n>0){c.classList.add('dup');c.querySelector('.dupb').textContent='duplicate priority ('+n+'×)'}});
+ g.querySelectorAll('.c').forEach(c=>{
+  const r=ITEMS[c.dataset.i],itemKey=duplicateKey(r),priorityGroupKey=priorityKey(r),itemCount=duplicateCounts.get(itemKey)||0,priorityCount=priorityCounts.get(priorityGroupKey)||0,badges=[];
+  if(itemCount>1)badges.push({text:'duplicate item ('+itemCount+'×)',color:groupColor('item',itemKey)});
+  if(priorityCount>1)badges.push({text:'duplicate priority ('+priorityCount+'×)',color:groupColor('priority',priorityGroupKey)});
+  if(badges.length){
+   c.classList.add('dup');c.style.setProperty('--dup-color',badges[0].color);
+   const holder=c.querySelector('.dupb');
+   badges.forEach(({text,color})=>{const badge=document.createElement('span');badge.className='dup-badge';badge.textContent=text;badge.style.setProperty('--dup-color',color);holder.append(badge)});
+  }
+ });
  
  document.getElementById('sum').innerHTML=`Source: <b>${esc(SRC)}</b> · ${ITEMS.length} live items for ${esc(document.getElementById('h').value)} · shown: <b>${L.length}</b>`}
-['k','r','lt','so','dm','od','x'].forEach(i=>document.getElementById(i).addEventListener('change',render));
+['k','r','lt','so','dm','pm','od','x'].forEach(i=>document.getElementById(i).addEventListener('change',render));
 document.getElementById('h').addEventListener('change',prepare);
 function readFile(f){if(!f)return;const fr=new FileReader();fr.onload=e=>load(e.target.result,f.name);fr.readAsText(f,'utf-8')}
 document.getElementById('file').addEventListener('change',e=>readFile(e.target.files[0]));
