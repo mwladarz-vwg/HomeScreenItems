@@ -29,7 +29,7 @@ and load it above using “Load CSV file”, or drag it into this window.</div>
 <div class="f">
 <label>Distributor <select id="h"></select></label>
 <label>Category <select id="k"></select></label>
-<details id="recipientFilter"><summary id="recipientSummary">Recipients (AND, exact): all</summary><div id="r" class="rmenu"></div></details>
+<details id="recipientFilter"><summary id="recipientSummary">Recipients (OR): all</summary><div id="r" class="rmenu"></div></details>
 <label>License Type <select id="lt"></select></label>
 <label>Sort by <select id="so"><option value="k">Category → Priority</option><option value="p">Priority only</option></select></label>
 <label>Duplicate check <select id="dm"><option value="k">same category + recipients</option><option value="a">same recipients (all categories)</option></select></label>
@@ -94,10 +94,10 @@ function card(r){
 function render(){
  const v=i=>document.getElementById(i).value,ck=i=>document.getElementById(i).checked;
  const h=v('h'),k=v('k'),rc=[...document.querySelectorAll('#r input:checked')].map(o=>o.value),lt=v('lt'),so=v('so'),dm=v('dm'),od=ck('od'),x=ck('x');
- document.getElementById('recipientSummary').textContent=`Recipients (AND, exact): ${rc.length?rc.length+' selected':'all'}`;
+ document.getElementById('recipientSummary').textContent=`Recipients (OR): ${rc.length?rc.length+' selected':'all'}`;
  let L=ITEMS.filter(r=>{const R=sp(r.Recipients),T=sp(r['License Types']),n=dm=='k'?r.dk:r.da;
   const itemRecipients=new Set(R);
-  const recipientMatch=!rc.length||itemRecipients.has('All Products')||(itemRecipients.size===rc.length&&rc.every(recipient=>itemRecipients.has(recipient)));
+  const recipientMatch=!rc.length||itemRecipients.has('All Products')||rc.some(recipient=>itemRecipients.has(recipient));
   return (!od||n>0)&&(!k||r.Category==k)&&recipientMatch&&(!lt||T.includes(lt)||(!x&&T.includes('all')))});
  if(so=='p')L=[...L].sort((a,b)=>((a.P??1e12)-(b.P??1e12))||a.o-b.o);
  const g=document.getElementById('grid');g.innerHTML=L.map(card).join('');
